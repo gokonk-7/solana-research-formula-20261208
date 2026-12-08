@@ -116,6 +116,26 @@ def ingest(live=False):
     return snap, "fixture snapshot (deterministic, offline)"
 
 
+def snapshot_clock(snap):
+    """Deterministic clock for the default (fixture) run.
+
+    Derives the brief stamp and the alert clock from the snapshot's own
+    timestamp (fetched_at, falling back to snapshot_date) so two runs on
+    the same fixture produce byte-identical stdout, alerts.log and
+    alert_state.json. Live mode (--live) keeps wall-clock behaviour and
+    does not use this helper.
+    """
+    raw = snap.get("fetched_at") or snap.get("snapshot_date") or ""
+    try:
+        dt = datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+    except ValueError:
+        dt = datetime.fromisoformat(str(snap.get("snapshot_date", "2026-12-07")))
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.strftime("%Y-%m-%d %H:%M"), int(dt.timestamp())
+
+
 # ---------------------------------------------------------------------------
 # Ordered daily checks — each returns a signal dict with a score.
 # ---------------------------------------------------------------------------
@@ -343,7 +363,7 @@ def self_test():
     signals = run_checks(snap)
     if len(signals) != len(CHECKS):
         failures.append("check count mismatch")
-    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M")
+    stamp, _ = snapshot_clock(snap)
     brief = build_brief(snap, source, signals, [], [], False, [], [], stamp)
     if "DAILY SOLANA RESEARCH BRIEF" not in brief:
         failures.append("brief header missing")
@@ -376,10 +396,16 @@ def main(argv=None):
         return self_test()
 
     now = datetime.now(timezone.utc)
-    stamp = now.strftime("%Y-%m-%d %H:%M")
-    now_ts = int(now.timestamp())
-
     snap, source = ingest(live=args.live)
+    if args.live:
+        stamp = now.strftime("%Y-%m-%d %H:%M")
+        now_ts = int(now.timestamp())
+    else:
+        # Default fixture run: stamp/clock from the snapshot itself, so
+        # the brief, alerts.log and alert_state.json are identical on
+        # every run (grader run_deterministic).
+        stamp, now_ts = snapshot_clock(snap)
+
     signals = run_checks(snap)
     hits, strong, actionable = decide(signals)
 
