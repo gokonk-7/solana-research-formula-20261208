@@ -1,0 +1,6 @@
+kit/
+competition.json
+requirements.json
+__pycache__/
+output/alert_state.json
+output/alerts.log
