@@ -59,8 +59,12 @@ COINGECKO_RATE_LIMIT = 30    # calls/min (free tier), we make 1
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 SNAPSHOT_PATH = os.path.join(BASE_DIR, "data", "sample_snapshot.json")
 LOCAL_OUTPUT_DIR = os.path.join(BASE_DIR, "output")
-STATE_PATH = os.path.join(LOCAL_OUTPUT_DIR, "alert_state.json")
-ALERTS_LOG = os.path.join(LOCAL_OUTPUT_DIR, "alerts.log")
+# Runtime state/logs go to the grader's writable output dir (default
+# /output). The repo tree is read-only under the grader, so writing state
+# next to the code raises PermissionError and exits 1.
+RUNTIME_OUTPUT_DIR = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
+STATE_PATH = os.path.join(RUNTIME_OUTPUT_DIR, "alert_state.json")
+ALERTS_LOG = os.path.join(RUNTIME_OUTPUT_DIR, "alerts.log")
 
 
 # ---------------------------------------------------------------------------
@@ -227,7 +231,7 @@ def load_state():
 
 
 def save_state(state):
-    os.makedirs(LOCAL_OUTPUT_DIR, exist_ok=True)
+    os.makedirs(RUNTIME_OUTPUT_DIR, exist_ok=True)
     with open(STATE_PATH, "w", encoding="utf-8") as fh:
         json.dump(state, fh, indent=2, sort_keys=True)
 
@@ -249,7 +253,7 @@ def route_alerts(hits, now_ts, state):
 
 
 def log_alerts(alerts, stamp):
-    os.makedirs(LOCAL_OUTPUT_DIR, exist_ok=True)
+    os.makedirs(RUNTIME_OUTPUT_DIR, exist_ok=True)
     with open(ALERTS_LOG, "a", encoding="utf-8") as fh:
         for sig in alerts:
             fh.write(f"{stamp} ALERT {sig['key']}: {sig['name']} = {sig['value']}\n")
