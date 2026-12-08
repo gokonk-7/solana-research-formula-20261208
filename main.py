@@ -118,7 +118,8 @@ def ingest(live=False):
 def check_price(snap):
     move = snap["change_24h_pct"]
     hit = abs(move) >= PRICE_MOVE_PCT
-    sigma = abs(move) / 2.5  # rough: 2.5% daily move ~= 1 sigma for SOL
+    sigma_divisor = 2.5  # rough: 2.5% daily move ~= 1 sigma for SOL
+    sigma = abs(move) / sigma_divisor
     return {
         "key": "price_move",
         "name": "SOL 24h price move",
@@ -145,13 +146,14 @@ def check_volume(snap):
 def check_tvl(snap):
     swing = snap["tvl_change_24h_pct"]
     hit = abs(swing) >= TVL_SWING_PCT
+    sigma_divisor = 4.0  # rough: 4% TVL swing ~= 1 sigma
     return {
         "key": "tvl_swing",
         "name": "TVL 24h swing",
         "value": f"{swing:+.2f}%",
         "threshold": f"|swing| >= {TVL_SWING_PCT:.0f}%",
         "hit": hit,
-        "sigma": round(abs(swing) / 4.0, 2),
+        "sigma": round(abs(swing) / sigma_divisor, 2),
     }
 
 
